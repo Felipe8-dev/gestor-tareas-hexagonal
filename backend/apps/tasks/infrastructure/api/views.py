@@ -9,6 +9,8 @@ concrete repository or notifier is behind a port.
 """
 from __future__ import annotations
 
+from typing import Callable, TypeVar
+
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -56,6 +58,27 @@ def _task_to_dict(task: Task) -> dict:
     }
 
 
+_T = TypeVar("_T")
+
+
+def _run_use_case(action: Callable[[], _T]) -> tuple[_T | None, Response | None]:
+    """Run a use case and translate the domain errors every endpoint
+    needs to handle into the matching HTTP response, so each view only
+    states what's specific to it.
+
+    Returns ``(result, None)`` on success or ``(None, error_response)``
+    on failure -- callers check the second element once instead of
+    repeating the same ``try/except EntityNotFoundError/DomainError``
+    block.
+    """
+    try:
+        return action(), None
+    except EntityNotFoundError as exc:
+        return None, Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+    except DomainError as exc:
+        return None, Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
 class ProjectListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -82,10 +105,9 @@ class ProjectDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, project_id: int):
-        try:
-            project = container.get_project_use_case().execute(project_id)
-        except EntityNotFoundError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        project, error = _run_use_case(lambda: container.get_project_use_case().execute(project_id))
+        if error:
+            return error
         return Response(ProjectOutputSerializer(_project_to_dict(project)).data)
 
     def delete(self, request, project_id: int):
@@ -105,8 +127,8 @@ class ProjectTaskListCreateView(APIView):
         serializer = CreateTaskSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            task = container.create_task_use_case().execute(
+        task, error = _run_use_case(
+            lambda: container.create_task_use_case().execute(
                 CreateTaskInput(
                     title=serializer.validated_data["title"],
                     description=serializer.validated_data.get("description", ""),
@@ -114,8 +136,9 @@ class ProjectTaskListCreateView(APIView):
                     assignee_id=serializer.validated_data.get("assignee_id"),
                 )
             )
-        except EntityNotFoundError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        )
+        if error:
+            return error
 
         return Response(TaskOutputSerializer(_task_to_dict(task)).data, status=status.HTTP_201_CREATED)
 
@@ -127,17 +150,16 @@ class TaskStatusView(APIView):
         serializer = ChangeTaskStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            task = container.change_task_status_use_case().execute(
+        task, error = _run_use_case(
+            lambda: container.change_task_status_use_case().execute(
                 ChangeTaskStatusInput(
                     task_id=task_id,
                     new_status=TaskStatus(serializer.validated_data["status"]),
                 )
             )
-        except EntityNotFoundError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
-        except DomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        )
+        if error:
+            return error
 
         return Response(TaskOutputSerializer(_task_to_dict(task)).data)
 
@@ -149,14 +171,13 @@ class TaskAssignmentView(APIView):
         serializer = AssignTaskSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            task = container.assign_task_use_case().execute(
+        task, error = _run_use_case(
+            lambda: container.assign_task_use_case().execute(
                 AssignTaskInput(task_id=task_id, assignee_id=serializer.validated_data["assignee_id"])
             )
-        except EntityNotFoundError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
-        except DomainError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        )
+        if error:
+            return error
 
         return Response(TaskOutputSerializer(_task_to_dict(task)).data)
 
