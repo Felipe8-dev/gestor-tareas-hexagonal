@@ -1,0 +1,21 @@
+<div class="page">
+  <h1>Mis proyectos</h1>
+
+  <form class="inline-form" [formGroup]="form" (ngSubmit)="createProject()">
+    <input type="text" placeholder="Nombre del proyecto" formControlName="name" />
+    <input type="text" placeholder="Descripción (opcional)" formControlName="description" />
+    <button type="submit" [disabled]="form.invalid || creating()">Crear proyecto</button>
+  </form>
+
+  <ul class="project-list">
+    @for (project of projectList(); track project.id) {
+      <li>
+        <a [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+        <span class="muted">{{ project.description }}</span>
+        <button type="button" class="danger" (click)="deleteProject(project.id)">Eliminar</button>
+      </li>
+    } @empty {
+      <li class="muted">Aún no tienes proyectos. Crea el primero arriba.</li>
+    }
+  </ul>
+</div>

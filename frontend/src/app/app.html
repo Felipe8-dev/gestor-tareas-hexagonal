@@ -1,0 +1,10 @@
+<header class="topbar">
+  <a routerLink="/projects" class="brand">TaskFlow</a>
+  @if (auth.isAuthenticated()) {
+    <button type="button" (click)="logout()">Cerrar sesión</button>
+  }
+</header>
+
+<main>
+  <router-outlet />
+</main>

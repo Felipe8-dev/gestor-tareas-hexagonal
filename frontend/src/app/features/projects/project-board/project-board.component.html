@@ -1,0 +1,32 @@
+<div class="page">
+  <a routerLink="/projects">&larr; Volver a proyectos</a>
+  <h1>Tablero del proyecto</h1>
+
+  <form class="inline-form" [formGroup]="form" (ngSubmit)="createTask()">
+    <input type="text" placeholder="Título de la tarea" formControlName="title" />
+    <input type="text" placeholder="Descripción (opcional)" formControlName="description" />
+    <button type="submit" [disabled]="form.invalid || creating()">Agregar tarea</button>
+  </form>
+
+  <div class="board">
+    @for (column of columns; track column.status) {
+      <section class="board-column">
+        <h2>{{ column.label }}</h2>
+        @for (task of tasksFor(column.status); track task.id) {
+          <article class="task-card">
+            <h3>{{ task.title }}</h3>
+            <p>{{ task.description }}</p>
+            <div class="task-actions">
+              @for (next of nextStatuses(task.status); track next) {
+                <button type="button" (click)="moveTo(task, next)">&rarr; {{ next }}</button>
+              }
+              <button type="button" class="danger" (click)="deleteTask(task.id)">Eliminar</button>
+            </div>
+          </article>
+        } @empty {
+          <p class="muted">Sin tareas</p>
+        }
+      </section>
+    }
+  </div>
+</div>
