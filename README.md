@@ -7,7 +7,10 @@ Moderna Orientado a la Web"*.
 
 - **Backend:** Django 6 + Django REST Framework + JWT (SimpleJWT)
 - **Frontend:** Angular 22 (standalone components, signals)
-- **Base de datos:** PostgreSQL (vía Docker)
+- **Base de datos:** PostgreSQL (vía Docker en local; Neon en producción)
+
+**Demo en vivo:** https://gestor-tareas-hexagonal.vercel.app (frontend y backend
+desplegados juntos en Vercel como *Services*, con PostgreSQL en Neon).
 
 Para la explicación detallada de la arquitectura, los principios SOLID
 aplicados (con referencias a archivo/línea), el código limpio y la
@@ -96,4 +99,22 @@ cd frontend && pnpm exec ng test --watch=false
 5. Notificación (actualmente por consola/log) al completar una tarea.
 
 El flujo fue verificado de extremo a extremo (API con `curl` y UI en
-navegador) durante el desarrollo.
+navegador) durante el desarrollo, tanto en local como contra el
+despliegue de producción en Vercel.
+
+## Despliegue (Vercel)
+
+El proyecto está desplegado en **https://gestor-tareas-hexagonal.vercel.app**
+usando [Vercel Services](https://vercel.com/docs/services): frontend
+(Angular) y backend (Django, como función Python servida desde
+`backend/config/wsgi.py`) se despliegan juntos bajo un mismo dominio,
+definidos en `vercel.json`. Las rutas `/api/*` y `/admin/*` se enrutan
+al backend; el resto, a la SPA de Angular — por eso el frontend de
+producción llama a la API con una ruta relativa (`/api`, ver
+`frontend/src/environments/environment.prod.ts`) y no necesita CORS.
+
+La base de datos en producción es PostgreSQL servido por
+[Neon](https://neon.tech), provisionado a través del Marketplace de
+Vercel (variable `DATABASE_URL`, con prioridad sobre las variables
+`POSTGRES_*` discretas que usa `docker-compose.yml` en local; ver
+`backend/config/settings.py`).
