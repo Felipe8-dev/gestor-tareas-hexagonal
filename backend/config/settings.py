@@ -8,13 +8,16 @@ layers in each app never import from here.
 from datetime import timedelta
 from pathlib import Path
 
+import dj_database_url
 from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = config("DJANGO_SECRET_KEY", default="django-insecure-dev-key-change-me")
 DEBUG = config("DJANGO_DEBUG", default=True, cast=bool)
-ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+ALLOWED_HOSTS = config(
+    "DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1,.vercel.app", cast=Csv()
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -60,9 +63,14 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Database
-# Defaults to PostgreSQL; falls back to SQLite only if USE_SQLITE=True
-# (handy for a quick local run without Docker/Postgres installed).
-if config("USE_SQLITE", default=False, cast=bool):
+# Priority: DATABASE_URL (Neon, provisioned via the Vercel Marketplace
+# integration) > discrete POSTGRES_* vars (docker-compose.yml) > SQLite
+# (USE_SQLITE=True), for a quick local run without Docker/Postgres.
+if config("DATABASE_URL", default=""):
+    DATABASES = {
+        "default": dj_database_url.config(conn_max_age=600, ssl_require=True)
+    }
+elif config("USE_SQLITE", default=False, cast=bool):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
