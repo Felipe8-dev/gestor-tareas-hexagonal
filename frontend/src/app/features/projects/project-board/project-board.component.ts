@@ -70,6 +70,10 @@ export class ProjectBoardComponent {
     this.tasks.delete(taskId).subscribe(() => this.reload());
   }
 
+  statusLabel(status: TaskStatus): string {
+    return BOARD_COLUMNS.find((column) => column.status === status)?.label ?? status;
+  }
+
   // UI hint only; the backend Task entity is the single source of
   // truth for which transitions are legal (see change_status in
   // apps/tasks/domain/entities.py) and re-validates on every request.
